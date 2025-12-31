@@ -37,12 +37,35 @@ z_result_t _z_socket_set_non_blocking(const _z_sys_net_socket_t *sock) {
     return _Z_RES_OK;
 }
 
+
+// TODO: This makes erronious use of ints instead of pointers for the FreeRTOS API
 z_result_t _z_socket_accept(const _z_sys_net_socket_t *sock_in, _z_sys_net_socket_t *sock_out) {
+    // struct freertos_sockaddr naddr;
+    // socklen_t nlen = sizeof(naddr);
+    // sock_out->_socket = FREERTOS_INVALID_SOCKET;
+    // int con_socket = FreeRTOS_accept(sock_in->_socket, &naddr, &nlen);
+    // if (con_socket < 0) {
+    //     _Z_ERROR_RETURN(_Z_ERR_GENERIC);
+    // }
+    // // Set socket options
+    // TickType_t receive_timeout = pdMS_TO_TICKS(Z_CONFIG_SOCKET_TIMEOUT);
+    // if (FreeRTOS_setsockopt(con_socket, 0, FREERTOS_SO_RCVTIMEO, &receive_timeout, 0) != 0) {
+    //     FreeRTOS_closesocket(con_socket);
+    //     _Z_ERROR_RETURN(_Z_ERR_GENERIC);
+    // }
+    // // Note socket
+    // sock_out->_socket = con_socket;
+    // return _Z_RES_OK;
+
     struct freertos_sockaddr naddr;
     socklen_t nlen = sizeof(naddr);
     sock_out->_socket = FREERTOS_INVALID_SOCKET;
-    int con_socket = FreeRTOS_accept(sock_in->_socket, &naddr, &nlen);
-    if (con_socket < 0) {
+
+    // Fix: Use Socket_t, not int. FreeRTOS sockets are pointers.
+    Socket_t con_socket = FreeRTOS_accept(sock_in->_socket, &naddr, &nlen);
+
+    // Fix: Check against FREERTOS_INVALID_SOCKET, not < 0
+    if (con_socket == FREERTOS_INVALID_SOCKET) {
         _Z_ERROR_RETURN(_Z_ERR_GENERIC);
     }
     // Set socket options
@@ -207,7 +230,7 @@ size_t _z_read_exact_tcp(const _z_sys_net_socket_t sock, uint8_t *ptr, size_t le
         }
 
         n = n + rb;
-        pos = _z_ptr_u8_offset(pos, n);
+        pos = _z_ptr_u8_offset(pos, rb);
     } while (n != len);
 
     return n;
@@ -312,7 +335,7 @@ size_t _z_read_exact_udp_unicast(const _z_sys_net_socket_t sock, uint8_t *ptr, s
         }
 
         n = n + rb;
-        pos = _z_ptr_u8_offset(pos, n);
+        pos = _z_ptr_u8_offset(pos, rb);
     } while (n != len);
 
     return n;
