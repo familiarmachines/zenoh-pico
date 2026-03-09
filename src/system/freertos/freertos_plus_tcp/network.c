@@ -70,7 +70,7 @@ z_result_t _z_socket_accept(const _z_sys_net_socket_t *sock_in, _z_sys_net_socke
     }
     // Set socket options
     TickType_t receive_timeout = pdMS_TO_TICKS(Z_CONFIG_SOCKET_TIMEOUT);
-    if (FreeRTOS_setsockopt(con_socket, 0, FREERTOS_SO_RCVTIMEO, &receive_timeout, 0) != 0) {
+    if (FreeRTOS_setsockopt(con_socket, 0, FREERTOS_SO_RCVTIMEO, &receive_timeout, sizeof(receive_timeout)) != 0) {
         FreeRTOS_closesocket(con_socket);
         _Z_ERROR_RETURN(_Z_ERR_GENERIC);
     }
@@ -144,7 +144,7 @@ z_result_t _z_create_endpoint_tcp(_z_sys_net_endpoint_t *ep, const char *s_addre
 
     // Parse and check the validity of the port
     uint32_t port = strtoul(s_port, NULL, 10);
-    if ((port > (uint32_t)0) && (port <= (uint32_t)65355)) {  // Port numbers should range from 1 to 65355
+    if ((port > (uint32_t)0) && (port <= (uint32_t)65535)) {  // Port numbers should range from 1 to 65535
         ep->_iptcp->ai_addr->sin_port = FreeRTOS_htons((uint16_t)port);
     } else {
         _Z_ERROR_LOG(_Z_ERR_GENERIC);
@@ -163,7 +163,7 @@ z_result_t _z_open_tcp(_z_sys_net_socket_t *sock, const _z_sys_net_endpoint_t re
     if (sock->_socket != FREERTOS_INVALID_SOCKET) {
         TickType_t receive_timeout = pdMS_TO_TICKS(tout);
 
-        if (FreeRTOS_setsockopt(sock->_socket, 0, FREERTOS_SO_RCVTIMEO, &receive_timeout, 0) != 0) {
+        if (FreeRTOS_setsockopt(sock->_socket, 0, FREERTOS_SO_RCVTIMEO, &receive_timeout, sizeof(receive_timeout)) != 0) {
             _Z_ERROR_LOG(_Z_ERR_GENERIC);
             ret = _Z_ERR_GENERIC;
         } else if (FreeRTOS_connect(sock->_socket, rep._iptcp->ai_addr, rep._iptcp->ai_addrlen) < 0) {
@@ -256,7 +256,7 @@ z_result_t _z_create_endpoint_udp(_z_sys_net_endpoint_t *ep, const char *s_addre
 
     // Parse and check the validity of the port
     uint32_t port = strtoul(s_port, NULL, 10);
-    if ((port > (uint32_t)0) && (port <= (uint32_t)65355)) {  // Port numbers should range from 1 to 65355
+    if ((port > (uint32_t)0) && (port <= (uint32_t)65535)) {  // Port numbers should range from 1 to 65535
         ep->_iptcp->ai_addr->sin_port = FreeRTOS_htons((uint16_t)port);
     } else {
         _Z_ERROR_LOG(_Z_ERR_GENERIC);
@@ -277,7 +277,7 @@ z_result_t _z_open_udp_unicast(_z_sys_net_socket_t *sock, const _z_sys_net_endpo
     if (sock->_socket != FREERTOS_INVALID_SOCKET) {
         TickType_t receive_timeout = pdMS_TO_TICKS(tout);
 
-        if (FreeRTOS_setsockopt(sock->_socket, 0, FREERTOS_SO_RCVTIMEO, &receive_timeout, 0) != 0) {
+        if (FreeRTOS_setsockopt(sock->_socket, 0, FREERTOS_SO_RCVTIMEO, &receive_timeout, sizeof(receive_timeout)) != 0) {
             _Z_ERROR_LOG(_Z_ERR_GENERIC);
             FreeRTOS_closesocket(sock->_socket);
             sock->_socket = FREERTOS_INVALID_SOCKET;
