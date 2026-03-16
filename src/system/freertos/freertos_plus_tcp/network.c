@@ -41,8 +41,12 @@ z_result_t _z_socket_accept(const _z_sys_net_socket_t *sock_in, _z_sys_net_socke
     struct freertos_sockaddr naddr;
     socklen_t nlen = sizeof(naddr);
     sock_out->_socket = FREERTOS_INVALID_SOCKET;
-    int con_socket = FreeRTOS_accept(sock_in->_socket, &naddr, &nlen);
-    if (con_socket < 0) {
+
+    // Fix: Use Socket_t, not int. FreeRTOS sockets are pointers.
+    Socket_t con_socket = FreeRTOS_accept(sock_in->_socket, &naddr, &nlen);
+
+    // Fix: Check against FREERTOS_INVALID_SOCKET, not < 0
+    if (con_socket == FREERTOS_INVALID_SOCKET) {
         _Z_ERROR_RETURN(_Z_ERR_GENERIC);
     }
     // Set socket options
