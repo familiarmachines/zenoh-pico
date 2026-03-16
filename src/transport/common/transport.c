@@ -20,6 +20,13 @@
 #include "zenoh-pico/transport/unicast/accept.h"
 #include "zenoh-pico/utils/result.h"
 
+#ifdef ZENOH_FREERTOS_PLUS_TCP
+#include "SEGGER_RTT.h"
+#define _Z_TEARDOWN_LOG(fmt, ...) SEGGER_RTT_printf(0, fmt, ##__VA_ARGS__)
+#else
+#define _Z_TEARDOWN_LOG(fmt, ...) ((void)0)
+#endif
+
 void _z_transport_common_stop_tasks(_z_transport_common_t *ztc, bool detach_tasks) {
 #if Z_FEATURE_MULTI_THREAD == 1
     // Clean up tasks
@@ -51,6 +58,7 @@ void _z_transport_common_stop_tasks(_z_transport_common_t *ztc, bool detach_task
 }
 
 void _z_transport_common_clear(_z_transport_common_t *ztc) {
+    _Z_TEARDOWN_LOG("[zenoh] transport_common_clear enter\r\n");
 #if Z_FEATURE_MULTI_THREAD == 1
     // Clean up the mutexes
     _z_mutex_drop(&ztc->_mutex_tx);
@@ -58,9 +66,14 @@ void _z_transport_common_clear(_z_transport_common_t *ztc) {
     _z_mutex_rec_drop(&ztc->_mutex_peer);
 #endif
     // Clean up the buffers
+    _Z_TEARDOWN_LOG("[zenoh] clearing wbuf\r\n");
     _z_wbuf_clear(&ztc->_wbuf);
+    _Z_TEARDOWN_LOG("[zenoh] clearing zbuf\r\n");
     _z_zbuf_clear(&ztc->_zbuf);
 
+    _Z_TEARDOWN_LOG("[zenoh] freeing link\r\n");
     _z_link_free(&ztc->_link);
+    _Z_TEARDOWN_LOG("[zenoh] dropping session weak ref\r\n");
     _z_session_weak_drop(&ztc->_session);
+    _Z_TEARDOWN_LOG("[zenoh] transport_common_clear done\r\n");
 }

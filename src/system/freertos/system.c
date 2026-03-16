@@ -77,7 +77,66 @@ void *z_realloc(void *ptr, size_t size) {
     return NULL;
 }
 
-void z_free(void *ptr) { vPortFree(ptr); }
+/*
+ * Defensive z_free wrapper for FreeRTOS heap_5.
+ *
+ * Peeks at the BlockLink_t header that FreeRTOS places immediately before
+ * every allocated block.  If the block looks already-freed or corrupted we
+ * log via SEGGER RTT and *skip* the actual vPortFree, keeping the MCU alive
+ * so the developer can inspect the trace.
+ *
+ * The struct layout and constants below must match the heap implementation
+ * linked into this build (heap_4 / heap_5 with portBYTE_ALIGNMENT == 8).
+ */
+#include "SEGGER_RTT.h"
+
+typedef struct {
+    void  *pxNextFreeBlock;
+    size_t xBlockSize;
+} _z_HeapBlockHeader_t;
+
+/* sizeof(_z_HeapBlockHeader_t) == 8 on 32-bit ARM, aligned to 8 == 8. */
+#define _Z_HEAP_STRUCT_SIZE      ((sizeof(_z_HeapBlockHeader_t) + \
+                                   ((size_t)(portBYTE_ALIGNMENT - 1))) & \
+                                  ~((size_t)(portBYTE_ALIGNMENT - 1)))
+#define _Z_BLOCK_ALLOCATED_BIT   ((size_t)1 << (sizeof(size_t) * 8 - 1))
+
+/* Counters survive across reconnect cycles — check via debugger or RTT. */
+volatile uint32_t g_zfree_null_count    = 0;
+volatile uint32_t g_zfree_double_count  = 0;
+volatile uint32_t g_zfree_corrupt_count = 0;
+volatile uint32_t g_zfree_ok_count      = 0;
+
+void z_free(void *ptr) {
+    if (ptr == NULL) {
+        g_zfree_null_count++;
+        return;
+    }
+
+    _z_HeapBlockHeader_t *blk =
+        (_z_HeapBlockHeader_t *)((uint8_t *)ptr - _Z_HEAP_STRUCT_SIZE);
+
+    /* Check 1 – block must be marked as allocated (top bit of xBlockSize). */
+    if ((blk->xBlockSize & _Z_BLOCK_ALLOCATED_BIT) == 0) {
+        g_zfree_double_count++;
+        SEGGER_RTT_printf(0,
+            "[z_free] DOUBLE-FREE ptr=%p xBlockSize=0x%08x\r\n",
+            ptr, (unsigned)blk->xBlockSize);
+        return;  /* skip free — block already on free list */
+    }
+
+    /* Check 2 – allocated blocks must have pxNextFreeBlock == NULL. */
+    if (blk->pxNextFreeBlock != NULL) {
+        g_zfree_corrupt_count++;
+        SEGGER_RTT_printf(0,
+            "[z_free] CORRUPT ptr=%p pxNext=%p xBlockSize=0x%08x\r\n",
+            ptr, blk->pxNextFreeBlock, (unsigned)blk->xBlockSize);
+        return;  /* skip free — header looks damaged */
+    }
+
+    g_zfree_ok_count++;
+    vPortFree(ptr);
+}
 
 #if Z_FEATURE_MULTI_THREAD == 1
 /*------------------ Thread ------------------*/
