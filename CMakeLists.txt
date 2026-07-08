@@ -27,9 +27,12 @@ set(ZENOH_PICO_MINOR ${PROJECT_VERSION_MINOR})
 set(ZENOH_PICO_PATCH ${PROJECT_VERSION_PATCH})
 set(ZENOH_PICO_TWEAK ${PROJECT_VERSION_TWEAK})
 
+# Generated headers go to the BINARY dir (never into the source checkout) so
+# builds cannot dirty a pinned submodule; consumers put
+# ${CMAKE_CURRENT_BINARY_DIR}/include ahead of the source include dir.
 configure_file(
   ${CMAKE_CURRENT_SOURCE_DIR}/include/zenoh-pico.h.in
-  ${CMAKE_CURRENT_SOURCE_DIR}/include/zenoh-pico.h
+  ${CMAKE_CURRENT_BINARY_DIR}/include/zenoh-pico.h
   @ONLY
 )
 
@@ -357,13 +360,13 @@ message(STATUS "Building with feature config:\n\
 
 configure_file(
   ${CMAKE_CURRENT_SOURCE_DIR}/include/zenoh-pico.h.in
-  ${CMAKE_CURRENT_SOURCE_DIR}/include/zenoh-pico.h
+  ${CMAKE_CURRENT_BINARY_DIR}/include/zenoh-pico.h
   @ONLY
 )
 
 configure_file(
   ${CMAKE_CURRENT_SOURCE_DIR}/include/zenoh-pico/config.h.in
-  ${CMAKE_CURRENT_SOURCE_DIR}/include/zenoh-pico/config.h
+  ${CMAKE_CURRENT_BINARY_DIR}/include/zenoh-pico/config.h
   @ONLY
 )
 
@@ -405,17 +408,19 @@ file(GLOB_RECURSE PublicHeaders
   "include/zenoh-pico/session/*.h"
   "include/zenoh-pico/transport/*.h"
   "include/zenoh-pico/utils/*.h"
-  "include/zenoh-pico/config.h"
+  "${CMAKE_CURRENT_BINARY_DIR}/include/zenoh-pico/config.h"
 )
 if(PICO_STATIC)
   target_include_directories(${Libname}_static
     PUBLIC
+      $<BUILD_INTERFACE:${CMAKE_CURRENT_BINARY_DIR}/include>
       $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/include>
       $<INSTALL_INTERFACE:include>)
 endif()
 if(PICO_SHARED)
   target_include_directories(${Libname}_shared
     PUBLIC
+      $<BUILD_INTERFACE:${CMAKE_CURRENT_BINARY_DIR}/include>
       $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/include>
       $<INSTALL_INTERFACE:include>)
 endif()
@@ -580,12 +585,21 @@ install(TARGETS ${PICO_LIBS}
   ARCHIVE COMPONENT Dev
   RUNTIME COMPONENT Runtime
 )
-install(FILES ${CMAKE_CURRENT_SOURCE_DIR}/include/zenoh-pico.h
+# The configured headers are generated into the binary dir; install those,
+# and exclude any stale in-source copy of the top-level config.h from the
+# directory sweep (utils/config.h and net/config.h are real source headers
+# and must NOT match — hence the anchored REGEX rather than PATTERN).
+install(FILES ${CMAKE_CURRENT_BINARY_DIR}/include/zenoh-pico.h
   DESTINATION include
   COMPONENT Headers
 )
 install(DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/include/zenoh-pico
   DESTINATION include
+  COMPONENT Headers
+  REGEX "include/zenoh-pico/config\.h$" EXCLUDE
+)
+install(FILES ${CMAKE_CURRENT_BINARY_DIR}/include/zenoh-pico/config.h
+  DESTINATION include/zenoh-pico
   COMPONENT Headers
 )
 if(BUILD_SHARED_LIBS)

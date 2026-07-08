@@ -68,3 +68,12 @@ Module.symvers
 Mkfile.old
 dkms.conf
 .cache
+
+# Since the build-dir-config patch, CMake generates these into the build dir
+# and never writes them into the checkout. Both files are CURRENTLY STILL
+# TRACKED (the committed copies serve non-CMake consumers such as
+# PlatformIO); these entries only take effect if they are deliberately
+# untracked (`git rm --cached`). If the tracked copies are kept, they are
+# frozen fallbacks — CMake consumers always see the generated ones first.
+/include/zenoh-pico.h
+/include/zenoh-pico/config.h
